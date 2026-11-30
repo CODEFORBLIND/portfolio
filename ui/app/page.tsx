@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   motion,
   useScroll,
@@ -11,11 +11,67 @@ import {
 } from "framer-motion";
 import CanvasNCA from "./components/CanvasNCA";
 
+// ---- Categories & Theme Accents ---------------------------------------------
+type Category = "education" | "experience" | "projects" | "leadership";
+
+const CATEGORY_ORDER: Category[] = [
+  "education",
+  "experience",
+  "projects",
+  "leadership",
+];
+
+const CATEGORIES: Record<
+  Category,
+  {
+    label: string;
+    cmd: string;
+    hex: string;
+    text: string;
+    border: string;
+    dot: string;
+  }
+> = {
+  education: {
+    label: "Education",
+    cmd: "cd education",
+    hex: "#22d3ee",
+    text: "text-cyan-300",
+    border: "border-cyan-400/40",
+    dot: "bg-cyan-300",
+  },
+  experience: {
+    label: "Experience",
+    cmd: "cd experience",
+    hex: "#f59e0b",
+    text: "text-amber-300",
+    border: "border-amber-400/40",
+    dot: "bg-amber-300",
+  },
+  projects: {
+    label: "Projects",
+    cmd: "cd projects",
+    hex: "#a78bfa",
+    text: "text-violet-300",
+    border: "border-violet-400/40",
+    dot: "bg-violet-300",
+  },
+  leadership: {
+    label: "Leadership",
+    cmd: "cd leadership",
+    hex: "#34d399",
+    text: "text-emerald-300",
+    border: "border-emerald-400/40",
+    dot: "bg-emerald-300",
+  },
+};
+
 // ---- Content ----------------------------------------------------------------
 type Side = "left" | "right" | "center";
 
 type NodeData = {
   id: string;
+  category: Category;
   side: Side;
   kicker: string;
   title: string;
@@ -30,6 +86,7 @@ type NodeData = {
 const NODES: NodeData[] = [
   {
     id: "education-bsc",
+    category: "education",
     side: "left",
     kicker: "EDUCATION",
     title: "Bachelor of Computer Applications",
@@ -39,6 +96,7 @@ const NODES: NodeData[] = [
   },
   {
     id: "education-mca",
+    category: "education",
     side: "right",
     kicker: "POSTGRADUATE",
     title: "Master of Computer Applications",
@@ -48,6 +106,7 @@ const NODES: NodeData[] = [
   },
   {
     id: "experience",
+    category: "experience",
     side: "left",
     kicker: "EXPERIENCE",
     title: "Junior Penetration Tester",
@@ -58,6 +117,7 @@ const NODES: NodeData[] = [
   },
   {
     id: "placemate",
+    category: "projects",
     side: "right",
     kicker: "ONGOING • MULTI-AGENT WEB PLATFORM",
     title: "PlaceMate: Multi-Agent Web platform",
@@ -67,6 +127,7 @@ const NODES: NodeData[] = [
   },
   {
     id: "rag-scanner",
+    category: "projects",
     side: "left",
     kicker: "AI / ML PROJECT • LLM EVALUATION",
     title: "RAG Hallucination Scanner",
@@ -76,6 +137,7 @@ const NODES: NodeData[] = [
   },
   {
     id: "career-pipeline",
+    category: "projects",
     side: "right",
     kicker: "AGENTIC AI PROJECT • MULTI-AGENT SYSTEMS",
     title: "Intelligent Career Automation System",
@@ -85,15 +147,17 @@ const NODES: NodeData[] = [
   },
   {
     id: "tokenizer",
+    category: "projects",
     side: "left",
     kicker: "NLP INFRASTRUCTURE • FROM SCRATCH",
-    title: "Custom LLM Tokenizer",
+    title: "BPE Tokenizer from Scratch",
     body: "Engineered a Byte-Pair Encoding (BPE) tokenization algorithm from scratch in Python, building core text encoding and decoding pipelines for Large Language Models. Trained custom tokenizer vocabularies to optimize subword compression and NLP data preprocessing.",
     tags: ["Python", "BPE", "LLM Preprocessing", "NLP"],
     githubUrl: "https://github.com/CODEFORBLIND/Tokenizer",
   },
   {
     id: "micrograd",
+    category: "projects",
     side: "right",
     kicker: "DEEP LEARNING ENGINE • FROM SCRATCH",
     title: "Micrograd: Autograd & Neural Net Engine",
@@ -103,6 +167,7 @@ const NODES: NodeData[] = [
   },
   {
     id: "leadership",
+    category: "leadership",
     side: "left",
     kicker: "LEADERSHIP & COMMUNITY",
     title: "Vice Chairperson",
@@ -111,6 +176,12 @@ const NODES: NodeData[] = [
     tags: ["ACM Leadership", "Technical Workshops"],
   },
 ];
+
+const GROUPED_NODES = CATEGORY_ORDER.map((category, index) => ({
+  category,
+  index,
+  nodes: NODES.filter((node) => node.category === category),
+}));
 
 // ---- Animation variants -----------------------------------------------------
 const cardVariants: Record<Side, Variants> = {
@@ -149,11 +220,87 @@ const GitHubIcon = () => (
 
 const ExternalLinkIcon = () => (
   <svg fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-4 w-4">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 2.25 0 003 8.25v10.5A2.25 2.25 2.25 0 005.25 21h10.5A2.25 2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
   </svg>
 );
 
-// ---- Pieces -----------------------------------------------------------------
+// ---- Section Navigation & Dividers ------------------------------------------
+function SectionDivider({ category, index }: { category: Category; index: number }) {
+  const c = CATEGORIES[category];
+  const cmd = `~/chelsi $ ${c.cmd}`;
+
+  return (
+    <div className="relative flex flex-col items-center pt-4">
+      {/* Hollow Gate Ring on the Spine */}
+      <motion.span
+        initial={{ scale: 0, opacity: 0 }}
+        whileInView={{ scale: 1, opacity: 1 }}
+        viewport={{ once: true, amount: 0.8 }}
+        transition={{ type: "spring", stiffness: 260, damping: 18 }}
+        className={`z-10 grid h-6 w-6 place-items-center rounded-full border-2 bg-[#05070d] ${c.border}`}
+        style={{ borderColor: c.hex, boxShadow: `0 0 18px ${c.hex}66` }}
+        aria-hidden
+      >
+        <span className={`h-1.5 w-1.5 rounded-full ${c.dot}`} />
+      </motion.span>
+
+      {/* Terminal Directory Command Pill (masks the spine behind it) */}
+      <motion.div
+        initial={{ opacity: 0, y: 14 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.8 }}
+        transition={{ duration: 0.5, delay: 0.1 }}
+        className="z-10 mt-4 flex items-center gap-3 rounded-lg border border-white/10 bg-[#05070d]/90 px-4 py-2 shadow-[0_0_24px_rgba(5,7,13,0.95)] backdrop-blur-md"
+      >
+        <span className="font-mono text-[11px] text-slate-500">0{index + 1}</span>
+        <span className={`font-mono text-xs sm:text-sm ${c.text}`}>
+          {cmd.split("").map((ch, i) => (
+            <motion.span
+              key={i}
+              initial={{ opacity: 0 }}
+              whileInView={{ opacity: 1 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.25 + i * 0.025, duration: 0.01 }}
+            >
+              {ch}
+            </motion.span>
+          ))}
+          <motion.span
+            animate={{ opacity: [1, 0, 1] }}
+            transition={{ duration: 1, repeat: Infinity }}
+            className="ml-1 inline-block h-3.5 w-1.5 translate-y-0.5 bg-current"
+          />
+        </span>
+      </motion.div>
+    </div>
+  );
+}
+
+function StickySectionRail({ activeCategory }: { activeCategory: Category | null }) {
+  if (!activeCategory) return null;
+
+  const idx = CATEGORY_ORDER.indexOf(activeCategory);
+  const c = CATEGORIES[activeCategory];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: -12 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -12 }}
+      transition={{ duration: 0.3 }}
+      className="pointer-events-none fixed left-5 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-center gap-3 lg:flex"
+      aria-hidden
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${c.dot}`} />
+      <p
+        className={`font-mono text-[11px] uppercase tracking-[0.4em] [writing-mode:vertical-rl] rotate-180 transition-colors duration-300 ${c.text}`}
+      >
+        0{idx + 1} / {c.label}
+      </p>
+    </motion.div>
+  );
+}
+
 function Tag({ children }: { children: React.ReactNode }) {
   return (
     <span className="rounded-full border border-cyan-500/30 bg-cyan-400/10 px-2.5 py-1 font-mono text-[11px] tracking-wide text-cyan-200">
@@ -162,24 +309,159 @@ function Tag({ children }: { children: React.ReactNode }) {
   );
 }
 
+// ---- Interactive Card Micro-Demos -------------------------------------------
+const PENTEST_FIELDS = [
+  { label: "TARGET", masked: "█████████████████████", clear: "10.0.42.19/24 [SUBNET]" },
+  { label: "VECTOR", masked: "██████████████████", clear: "SQLi + AUTH_BYPASS" },
+  { label: "RESULT", masked: "██████████████████████", clear: "PATCHED // 0_EXPOSURE" },
+];
+
+const CIPHER_CHARS = "01#%&*X$@";
+
+function PentestDecryptPreview({ active }: { active: boolean }) {
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!active) {
+      setTick(0);
+      return;
+    }
+
+    let frame = 0;
+    const maxFrames = 14;
+    const interval = setInterval(() => {
+      frame += 1;
+      setTick(frame);
+      if (frame >= maxFrames) clearInterval(interval);
+    }, 28);
+
+    return () => clearInterval(interval);
+  }, [active]);
+
+  const scramble = (target: string, progress: number) => {
+    if (progress <= 0) return target;
+    const revealCount = Math.floor((progress / 14) * target.length);
+    return target
+      .split("")
+      .map((ch, idx) => {
+        if (ch === " ") return " ";
+        if (idx < revealCount) return ch;
+        return CIPHER_CHARS[(idx + progress) % CIPHER_CHARS.length];
+      })
+      .join("");
+  };
+
+  return (
+    <div className="mt-4 rounded-xl border border-amber-400/25 bg-[#05070d]/80 p-3.5 font-mono text-[11px]">
+      <div className="mb-2.5 flex items-center justify-between border-b border-amber-400/15 pb-2">
+        <span className="flex items-center gap-2 uppercase tracking-[0.2em] text-amber-300/90">
+          <span
+            className={`h-1.5 w-1.5 rounded-full transition-colors ${
+              active ? "bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-amber-400 animate-pulse"
+            }`}
+          />
+          {active ? "REPORT_DECRYPTED" : "VAPT_LOG // [REDACTED]"}
+        </span>
+        <span className="text-[10px] uppercase tracking-widest text-slate-500">
+          {active ? "CLEAR" : "HOVER_TO_DECRYPT"}
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        {PENTEST_FIELDS.map((row) => (
+          <div key={row.label} className="flex items-center justify-between gap-3">
+            <span className="text-slate-500">{row.label}:</span>
+            <span
+              className={`truncate transition-colors duration-200 ${
+                active ? "text-amber-200" : "text-amber-400/35 select-none"
+              }`}
+            >
+              {active ? scramble(row.clear, tick) : row.masked}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const BPE_TOKENS = [
+  { text: "B", id: 33, leadingSpace: false },
+  { text: "PE", id: 11401, leadingSpace: false },
+  { text: "Token", id: 9857, leadingSpace: true },
+  { text: "izer", id: 7509, leadingSpace: false },
+  { text: "from", id: 505, leadingSpace: true },
+  { text: "Scratch", id: 44517, leadingSpace: true },
+];
+
+function TokenizerPreview({ active }: { active: boolean }) {
+  return (
+    <div className="mt-4 rounded-xl border border-violet-400/25 bg-[#05070d]/80 p-3.5 font-mono text-[11px]">
+      <div className="mb-2.5 flex items-center justify-between border-b border-violet-400/15 pb-2">
+        <span className="uppercase tracking-[0.2em] text-violet-300/90">
+          {active ? "BPE_SUBWORDS // 6 TOKENS" : "BPE_ENCODER // READY"}
+        </span>
+        <span className="text-[10px] uppercase tracking-widest text-slate-500">
+          {active ? "VOCAB_50K" : "HOVER_TO_TOKENIZE"}
+        </span>
+      </div>
+
+      {!active ? (
+        <div className="flex items-center justify-between rounded-lg border border-white/5 bg-white/[0.02] px-3 py-2 text-xs text-slate-300">
+          <span>&quot;BPE Tokenizer from Scratch&quot;</span>
+          <span className="text-[10px] text-violet-400/70">26 chars</span>
+        </div>
+      ) : (
+        <motion.div
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+          className="space-y-2.5"
+        >
+          <div className="flex flex-wrap gap-1.5">
+            {BPE_TOKENS.map((tok, idx) => (
+              <motion.div
+                key={`${tok.id}-${idx}`}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: idx * 0.04, duration: 0.2 }}
+                className="flex flex-col items-center rounded-md border border-violet-400/40 bg-violet-500/15 px-2 py-1"
+              >
+                <span className="text-xs text-violet-100">
+                  {tok.leadingSpace && <span className="text-violet-400/70">·</span>}
+                  {tok.text}
+                </span>
+                <span className="mt-0.5 text-[9px] text-violet-300/75">{tok.id}</span>
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="text-[10px] text-slate-400">
+            tensor: <span className="text-violet-300">[33, 11401, 9857, 7509, 505, 44517]</span>
+          </div>
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
+// ---- Node Card --------------------------------------------------------------
 function NodeCard({ node }: { node: NodeData }) {
+  const c = CATEGORIES[node.category];
   const cardRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
     target: cardRef,
-    // The card is "active" when it is crossing the center of the viewport
     offset: ["start center", "end center"],
   });
 
-  // Transform scroll progress into an active state (1 in center, 0 at edges)
   const activeState = useTransform(scrollYProgress, [0, 0.5, 1], [0, 1, 0]);
-  
-  // Visual transformations based on active state
+
   const cardOpacity = useTransform(activeState, [0, 1], [0.5, 1]);
   const cardScale = useTransform(activeState, [0, 1], [0.95, 1]);
   const borderColor = useTransform(
     activeState,
     [0, 1],
-    ["rgba(8, 145, 178, 0.3)", "rgba(34, 211, 238, 0.7)"] // cyan-600/30 to cyan-400/70
+    ["rgba(8, 145, 178, 0.3)", "rgba(34, 211, 238, 0.7)"]
   );
   const glow = useTransform(
     activeState,
@@ -187,9 +469,9 @@ function NodeCard({ node }: { node: NodeData }) {
     ["0px 0px 0px rgba(34, 211, 238, 0)", "0px 0px 40px -10px rgba(34, 211, 238, 0.35)"]
   );
 
-  // Spotlight mouse tracking
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
   const [isHovered, setIsHovered] = useState(false);
+  const hasInteractiveDemo = node.id === "experience" || node.id === "tokenizer";
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     if (!cardRef.current) return;
@@ -213,13 +495,18 @@ function NodeCard({ node }: { node: NodeData }) {
           onMouseMove={handleMouseMove}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
+          onClick={() => {
+            if (hasInteractiveDemo) setIsHovered((prev) => !prev);
+          }}
           style={{
             opacity: cardOpacity,
             scale: cardScale,
             borderColor,
             boxShadow: glow,
           }}
-          className={`relative w-full ${cardWidth[node.side]} overflow-hidden rounded-2xl border bg-black/40 p-6 backdrop-blur-md transition-colors`}
+          className={`relative w-full ${cardWidth[node.side]} ${
+            hasInteractiveDemo ? "cursor-pointer" : ""
+          } overflow-hidden rounded-2xl border bg-black/40 p-6 backdrop-blur-md transition-colors`}
         >
           {/* Cursor Spotlight Overlay */}
           <motion.div
@@ -231,7 +518,7 @@ function NodeCard({ node }: { node: NodeData }) {
           />
 
           <div className="relative z-10">
-            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-cyan-400/80">
+            <p className={`font-mono text-[11px] uppercase tracking-[0.25em] ${c.text}`}>
               {node.kicker}
             </p>
             <h2 className="mt-2 text-xl font-semibold text-white md:text-2xl">
@@ -245,29 +532,36 @@ function NodeCard({ node }: { node: NodeData }) {
             <p className="mt-3 text-sm leading-relaxed text-slate-300">
               {node.body}
             </p>
+
+            {/* Interactive Micro-Demos */}
+            {node.id === "experience" && <PentestDecryptPreview active={isHovered} />}
+            {node.id === "tokenizer" && <TokenizerPreview active={isHovered} />}
+
             <div className="mt-4 flex flex-wrap gap-2">
               {node.tags.map((t) => (
                 <Tag key={t}>{t}</Tag>
               ))}
             </div>
-            
+
             {(node.githubUrl || node.liveUrl) && (
               <div className="mt-6 flex flex-wrap gap-4 border-t border-cyan-900/30 pt-4">
                 {node.githubUrl && (
-                  <a 
-                    href={node.githubUrl} 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
+                  <a
+                    href={node.githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
                     className="flex items-center gap-1.5 font-mono text-xs text-cyan-400 transition-colors hover:text-cyan-200"
                   >
                     <GitHubIcon /> Source Code
                   </a>
                 )}
                 {node.liveUrl && (
-                  <a 
-                    href={node.liveUrl} 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
+                  <a
+                    href={node.liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
                     className="flex items-center gap-1.5 font-mono text-xs text-cyan-400 transition-colors hover:text-cyan-200"
                   >
                     <ExternalLinkIcon /> Live Demo
@@ -278,19 +572,21 @@ function NodeCard({ node }: { node: NodeData }) {
 
             {node.hint && (
               <p className="mt-4 border-t border-cyan-900/30 pt-3 font-mono text-[11px] text-cyan-300/70">
-                 {node.hint}
+                {node.hint}
               </p>
             )}
           </div>
         </motion.article>
       </div>
 
+      {/* Category-tinted junction dot on the spine */}
       <motion.span
         initial={{ scale: 0, opacity: 0 }}
         whileInView={{ scale: 1, opacity: 1 }}
         viewport={{ once: true, amount: 0.3 }}
         transition={{ duration: 0.5, delay: 0.15 }}
-        className="absolute left-1/2 top-8 hidden h-3 w-3 -translate-x-1/2 rounded-full bg-cyan-300 shadow-[0_0_14px_3px_rgba(34,211,238,0.6)] md:block"
+        style={{ boxShadow: `0 0 14px 3px ${c.hex}99` }}
+        className={`absolute left-1/2 top-8 hidden h-3 w-3 -translate-x-1/2 rounded-full ${c.dot} md:block`}
         aria-hidden
       />
       {node.side !== "center" && (
@@ -301,9 +597,7 @@ function NodeCard({ node }: { node: NodeData }) {
           transition={{ duration: 0.6, delay: 0.25 }}
           style={{ originX: node.side === "right" ? 0 : 1 }}
           className={`absolute top-[2.4rem] hidden h-px w-12 bg-gradient-to-r from-cyan-400/70 to-cyan-400/10 md:block ${
-            node.side === "right"
-              ? "left-1/2"
-              : "right-1/2 rotate-180"
+            node.side === "right" ? "left-1/2" : "right-1/2 rotate-180"
           }`}
           aria-hidden
         />
@@ -312,7 +606,7 @@ function NodeCard({ node }: { node: NodeData }) {
   );
 }
 
-// Step 1: Terminal Contact Node
+// ---- Terminal Contact Node --------------------------------------------------
 function ContactNode() {
   const [copied, setCopied] = useState(false);
 
@@ -323,7 +617,7 @@ function ContactNode() {
   };
 
   return (
-    <div className="relative mt-24 flex w-full justify-center px-4 md:px-0">
+    <div className="relative flex w-full justify-center px-4 md:px-0">
       <motion.article
         variants={cardVariants.center}
         initial="hidden"
@@ -333,59 +627,59 @@ function ContactNode() {
         className="relative w-full max-w-lg rounded-2xl border border-cyan-500/40 bg-black/50 p-8 text-center shadow-[0_0_50px_-10px_rgba(34,211,238,0.25)] backdrop-blur-md"
       >
         <h2 className="mb-2 text-2xl font-bold text-white">Establish Connection</h2>
-        <p className="mb-8 font-mono text-sm text-cyan-200/80">
+        <p className="mb-10 font-mono text-sm text-cyan-200/80">
           Available to architect scalable AI solutions, multi-agent workflows, and robust software systems.
         </p>
 
-        <div className="flex flex-col items-center gap-4">
-          <a
-            href="mailto:chelsimanishjain@gmail.com"
-            className="group flex w-full max-w-sm items-center justify-between rounded-lg border border-cyan-900/50 bg-cyan-950/30 p-3 transition-colors hover:border-cyan-500/50 hover:bg-cyan-900/40"
-          >
-            <span className="font-mono text-sm text-cyan-100">chelsimanishjain@gmail.com</span>
-            <button
-              onClick={(e) => {
-                e.preventDefault();
-                handleCopyEmail();
-              }}
-              className="rounded bg-black/40 px-2 py-1 font-mono text-xs text-cyan-400 transition-colors hover:bg-cyan-400/20"
-            >
-              {copied ? "Copied!" : "Copy"}
-            </button>
-          </a>
-
-          <div className="flex w-full max-w-sm gap-4">
-            <a
-              href="https://github.com/CODEFORBLIND"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-cyan-900/50 bg-cyan-950/30 p-3 font-mono text-sm text-cyan-100 transition-colors hover:border-cyan-500/50 hover:bg-cyan-900/40"
-            >
-              <GitHubIcon /> GitHub
-            </a>
-            <a
-              href="https://www.linkedin.com/in/chelsi-jain-978211321"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-cyan-900/50 bg-cyan-950/30 p-3 font-mono text-sm text-cyan-100 transition-colors hover:border-cyan-500/50 hover:bg-cyan-900/40"
-            >
-              <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
-                <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-              </svg>
-              LinkedIn
-            </a>
+        <div className="mx-auto flex w-full flex-col items-center gap-10 font-mono">
+          {/* INFO SECTION */}
+          <div className="flex flex-col items-center gap-4">
+            <span className="text-sm tracking-[0.25em] text-cyan-600/80 lowercase">info</span>
+            <div className="flex flex-col items-center gap-4 text-base tracking-[0.2em] text-cyan-100">
+              <button
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleCopyEmail();
+                }}
+                className="relative flex justify-center uppercase transition-colors duration-300 hover:text-cyan-400"
+              >
+                <span className={copied ? "opacity-0" : "opacity-100 transition-opacity"}>EMAIL</span>
+                {copied && (
+                  <span className="absolute text-cyan-400">COPIED!</span>
+                )}
+              </button>
+              <a
+                href="/Resume_new_final.pdf"
+                download
+                className="uppercase transition-colors duration-300 hover:text-cyan-400"
+              >
+                RESUME
+              </a>
+            </div>
           </div>
 
-          <a
-            href="/Resume_new_final.pdf"
-            download
-            className="group mt-2 flex items-center gap-2 rounded-full border border-cyan-400 bg-cyan-400/10 px-6 py-2.5 font-mono text-sm text-cyan-300 transition-colors hover:bg-cyan-400 hover:text-black"
-          >
-            <svg fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-4 w-4">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-            </svg>
-            Download Resume
-          </a>
+          {/* SOCIALS SECTION */}
+          <div className="flex flex-col items-center gap-4">
+            <span className="text-sm tracking-[0.25em] text-cyan-600/80 lowercase">socials</span>
+            <div className="flex flex-col items-center gap-4 text-base tracking-[0.2em] text-cyan-100">
+              <a
+                href="https://www.linkedin.com/in/chelsi-jain-978211321"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="uppercase transition-colors duration-300 hover:text-cyan-400"
+              >
+                LINKEDIN
+              </a>
+              <a
+                href="https://github.com/CODEFORBLIND"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="uppercase transition-colors duration-300 hover:text-cyan-400"
+              >
+                GITHUB
+              </a>
+            </div>
+          </div>
         </div>
       </motion.article>
 
@@ -404,7 +698,7 @@ function ContactNode() {
 
 const TITLES = [
   "AI/ML ENGINEER",
-  "AGENTIC WORKFLOWS"
+  "AGENTIC WORKFLOWS",
 ];
 
 function TypewriterSubtitle() {
@@ -415,10 +709,13 @@ function TypewriterSubtitle() {
   useEffect(() => {
     const currentTitle = TITLES[titleIndex];
     const typeSpeed = isDeleting ? 40 : 120;
-    
-    // Pause longer when the word is fully typed, and a short pause when fully deleted
-    const delay = text === currentTitle && !isDeleting ? 2500 : 
-                  text === "" && isDeleting ? 400 : typeSpeed;
+
+    const delay =
+      text === currentTitle && !isDeleting
+        ? 2500
+        : text === "" && isDeleting
+        ? 400
+        : typeSpeed;
 
     const timeout = setTimeout(() => {
       if (!isDeleting && text === currentTitle) {
@@ -447,14 +744,16 @@ function TypewriterSubtitle() {
 }
 
 function DataDust() {
-  const [particles, setParticles] = useState<Array<{
-    id: number;
-    left: string;
-    top: string;
-    delay: number;
-    duration: number;
-    opacity: number;
-  }>>([]);
+  const [particles, setParticles] = useState<
+    Array<{
+      id: number;
+      left: string;
+      top: string;
+      delay: number;
+      duration: number;
+      opacity: number;
+    }>
+  >([]);
 
   useEffect(() => {
     setParticles(
@@ -495,23 +794,25 @@ function DataDust() {
   );
 }
 
-// ---- The Boot Loader Component ----
+// ---- The Boot Loader Component ----------------------------------------------
 function BootLoader() {
   const [step, setStep] = useState(0);
 
-  // Sequence the terminal log lines
   useEffect(() => {
     const t1 = setTimeout(() => setStep(1), 600);
     const t2 = setTimeout(() => setStep(2), 1200);
     const t3 = setTimeout(() => setStep(3), 1800);
-    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
   }, []);
 
   return (
     <motion.div
       initial={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.8, ease: "easeInOut" } }}
-      // CHANGED: bg-[#020617] is now bg-[#05070d] to perfectly match the canvas
       className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#05070d]"
     >
       {/* 1. The Seeding Pixel */}
@@ -521,7 +822,7 @@ function BootLoader() {
           transition={{ duration: 1, repeat: Infinity }}
           className="h-1.5 w-1.5 bg-cyan-400 shadow-[0_0_15px_3px_rgba(34,211,238,0.8)]"
         />
-        
+
         {/* Tiny neural sprouts when initialization finishes */}
         {step >= 3 && (
           <>
@@ -564,6 +865,9 @@ export default function Page() {
   const hintOpacity = useTransform(scrollY, [0, 120], [1, 0]);
 
   const timelineRef = useRef<HTMLElement>(null);
+  const sectionRefs = useRef<Partial<Record<Category, HTMLDivElement | null>>>({});
+  const [activeCategory, setActiveCategory] = useState<Category | null>(null);
+
   const { scrollYProgress } = useScroll({
     target: timelineRef,
     offset: ["start 70%", "end 60%"],
@@ -574,15 +878,52 @@ export default function Page() {
     mass: 0.4,
   });
 
+  // Track which category section is currently crossing the viewport center
+  useEffect(() => {
+    const updateActiveCategory = () => {
+      const timeline = timelineRef.current;
+      if (!timeline) return;
+
+      const timelineRect = timeline.getBoundingClientRect();
+      const triggerY = window.innerHeight * 0.55;
+
+      // Hide rail while in the Hero section or past the timeline
+      if (timelineRect.top > triggerY || timelineRect.bottom < window.innerHeight * 0.25) {
+        setActiveCategory(null);
+        return;
+      }
+
+      let current: Category = CATEGORY_ORDER[0];
+      for (const cat of CATEGORY_ORDER) {
+        const el = sectionRefs.current[cat];
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= triggerY) {
+          current = cat;
+        }
+      }
+      setActiveCategory(current);
+    };
+
+    updateActiveCategory();
+    window.addEventListener("scroll", updateActiveCategory, { passive: true });
+    window.addEventListener("resize", updateActiveCategory);
+    return () => {
+      window.removeEventListener("scroll", updateActiveCategory);
+      window.removeEventListener("resize", updateActiveCategory);
+    };
+  }, []);
+
   // ---- Loader State Management ----
   const [modelReady, setModelReady] = useState(false);
   const [minTimePassed, setMinTimePassed] = useState(false);
   const [forceUnlock, setForceUnlock] = useState(false);
 
+  const handleModelReady = useCallback(() => {
+    setModelReady(true);
+  }, []);
+
   useEffect(() => {
-    // Ensure the user sees the cool animation for at least 2.5 seconds
     const minTimer = setTimeout(() => setMinTimePassed(true), 2500);
-    // Safety fallback: if ONNX fails, unlock the page after 5 seconds anyway
     const fallbackTimer = setTimeout(() => setForceUnlock(true), 5000);
 
     return () => {
@@ -600,7 +941,6 @@ export default function Page() {
     } else {
       document.body.style.overflow = "";
     }
-    // Cleanup on unmount
     return () => {
       document.body.style.overflow = "";
     };
@@ -608,21 +948,20 @@ export default function Page() {
 
   return (
     <>
+      <AnimatePresence>{isLoading && <BootLoader />}</AnimatePresence>
+
+      <CanvasNCA onReady={handleModelReady} />
+
       <AnimatePresence>
-        {isLoading && <BootLoader />}
+        {activeCategory && <StickySectionRail activeCategory={activeCategory} />}
       </AnimatePresence>
 
-      <CanvasNCA onReady={() => setModelReady(true)} />
-
       <main className="relative z-10 text-slate-200">
-        
         <DataDust />
 
         {/* ---- Section 1: The Root ---- */}
-        
         <section className="relative flex h-screen items-center justify-center px-6 overflow-hidden">
-          
-          <motion.div 
+          <motion.div
             style={{ opacity: heroOpacity }}
             className="pointer-events-none absolute inset-6 z-20 hidden font-mono text-[10px] uppercase tracking-[0.3em] text-cyan-500/50 md:block"
           >
@@ -642,20 +981,20 @@ export default function Page() {
             </div>
           </motion.div>
 
-          <motion.div 
+          <motion.div
             style={{ opacity: heroOpacity }}
             className="pointer-events-none absolute inset-0 z-0"
           >
-            <div 
+            <div
               className="absolute inset-0"
               style={{
                 backgroundImage: `
                   linear-gradient(to right, rgba(34, 211, 238, 0.07) 1px, transparent 1px),
                   linear-gradient(to bottom, rgba(34, 211, 238, 0.07) 1px, transparent 1px)
                 `,
-                backgroundSize: '32px 32px',
-                maskImage: 'radial-gradient(circle at center, black 10%, transparent 60%)',
-                WebkitMaskImage: 'radial-gradient(circle at center, black 10%, transparent 60%)',
+                backgroundSize: "32px 32px",
+                maskImage: "radial-gradient(circle at center, black 10%, transparent 60%)",
+                WebkitMaskImage: "radial-gradient(circle at center, black 10%, transparent 60%)",
               }}
               aria-hidden
             />
@@ -679,7 +1018,7 @@ export default function Page() {
             <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-cyan-400/60">
               Scroll to connect
             </span>
-            
+
             <div className="flex flex-col items-center">
               <div className="flex h-8 w-5 justify-center rounded-full border border-cyan-500/40 p-1">
                 <motion.div
@@ -700,7 +1039,7 @@ export default function Page() {
         {/* ---- Section 2: The Neural Pathways ---- */}
         <section
           ref={timelineRef}
-          className="relative mx-auto flex max-w-6xl flex-col gap-y-32 pb-[25vh] pt-[10vh] md:gap-y-40"
+          className="relative mx-auto flex max-w-6xl flex-col gap-y-28 pb-[25vh] pt-[8vh] md:gap-y-36"
         >
           <div
             className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px -translate-x-1/2 bg-cyan-900/20 md:block"
@@ -712,8 +1051,22 @@ export default function Page() {
             />
           </div>
 
-          {NODES.map((node) => (
-            <NodeCard key={node.id} node={node} />
+          {GROUPED_NODES.map((group) => (
+            <div
+              key={group.category}
+              ref={(el) => {
+                sectionRefs.current[group.category] = el;
+              }}
+              className="flex flex-col gap-y-12 md:gap-y-16"
+            >
+              <SectionDivider category={group.category} index={group.index} />
+
+              <div className="flex flex-col gap-y-24 md:gap-y-32">
+                {group.nodes.map((node) => (
+                  <NodeCard key={node.id} node={node} />
+                ))}
+              </div>
+            </div>
           ))}
 
           <ContactNode />

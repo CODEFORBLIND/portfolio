@@ -53,7 +53,3 @@ Open [http://localhost:3000](http://localhost:3000) to view the WebGL scene loca
 ---
 
 *SYS.INIT // v2.0.26 // STATUS: ONLINE*
-
-```
-
-```

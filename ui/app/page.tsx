@@ -102,7 +102,7 @@ const NODES: NodeData[] = [
   {
     id: "rag-scanner",
     category: "projects",
-    kicker: "AI / ML PROJECT • LLM EVALUATION",
+    kicker: "AI PROJECT • LLM EVALUATION",
     title: "RAG Hallucination Scanner",
     body: "Engineered an automated evaluation pipeline to detect and mitigate hallucinations in RAG systems. Built custom mathematical verification logic using NumPy, NLTK, and Sentence-Transformers to score output faithfulness against source contexts.",
     tags: ["Python", "NumPy", "Sentence-Transformers", "NLTK", "RAG"],
@@ -410,7 +410,7 @@ function SectionHeader({ category, index }: { category: Category; index: number 
 }
 
 // ---- Hero typewriter --------------------------------------------------------
-const TITLES = ["AI/ML ENGINEER", "AGENTIC WORKFLOWS"];
+const TITLES = ["AI ENGINEER", "AGENTIC WORKFLOWS"];
 
 function TypewriterSubtitle() {
   const [text, setText] = useState("");
@@ -632,9 +632,7 @@ export default function Page() {
                   transition={{ duration: 0.8 }}
                   className="max-w-lg text-center text-lg leading-relaxed text-slate-300 md:text-xl md:leading-relaxed"
                 >
-                  I build intelligent systems that bridge raw data and agentic workflows. From low-level
-                  memory mechanics in C to autonomous AI pipelines, I focus on building software that
-                  solves, scales, and secures.
+                  I like understanding things from the ground up. I've built a tokenizer and an autograd engine from scratch, and I use that depth to ship agentic systems that are reliable, not just impressive.
                 </motion.p>
               </section>
 

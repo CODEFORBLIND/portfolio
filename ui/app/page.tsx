@@ -2,8 +2,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
 import DataVizBackground, { type SceneLayout } from "./components/DataVizBackground";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 
 // ---- Categories (colors match the 3D shapes in DataVizBackground) -----------
 type Category = "education" | "experience" | "projects" | "leadership";
@@ -502,6 +502,118 @@ function ContactCard() {
   );
 }
 
+// ---- Particle CJ logo (Monochrome Edition) ----------------------------------
+const LOGO_STEP = 4.2; // dot spacing in viewBox units
+// Subtle shifts in white/slate for the hover state instead of the rainbow palette
+const LOGO_PALETTE = ["#ffffff", "#f8fafc", "#f1f5f9", "#e2e8f0", "#cbd5e1"]; 
+const LOGO_STRAYS: Array<[number, number]> = [[95, 30], [3, 6], [93, 58], [2, 60]];
+
+type LogoDot = { tx: number; ty: number; sx: number; sy: number; r: number; delay: number; dur: number };
+
+// Deterministic PRNG: server and client produce identical dots (no hydration mismatch)
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+function sampleLine(x0: number, y0: number, x1: number, y1: number): [number, number][] {
+  const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / LOGO_STEP));
+  return Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n] as [number, number]);
+}
+
+function sampleArc(cx: number, cy: number, r: number, a0: number, a1: number): [number, number][] {
+  const n = Math.max(1, Math.round((Math.abs(a1 - a0) * r) / LOGO_STEP));
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + ((a1 - a0) * i) / n;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r] as [number, number];
+  });
+}
+
+function buildLogoDots(): LogoDot[] {
+  const raw = [
+    ...sampleArc(30, 32, 24, -Math.PI / 4, (-7 * Math.PI) / 4), // C (opens to the right)
+    ...sampleLine(76, 8, 76, 40), // J stem
+    ...sampleArc(66, 40, 10, 0, Math.PI), // J hook
+    ...sampleLine(68, 8, 84, 8), // J top bar
+  ];
+  // Drop near-duplicate points where strokes meet
+  const pts: [number, number][] = [];
+  for (const p of raw) {
+    if (!pts.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < LOGO_STEP * 0.6)) pts.push(p);
+  }
+
+  const rand = mulberry32(2026);
+  return pts.map(([x, y], i) => ({
+    tx: r2(x),
+    ty: r2(y),
+    sx: r2(x + (rand() - 0.5) * 110), // scattered start
+    sy: r2(y + (rand() - 0.5) * 80),
+    r: i % 6 === 0 ? 2.5 : 1.8,
+    delay: r2(0.1 + (i / pts.length) * 0.7 + rand() * 0.2),
+    dur: r2(0.9 + rand() * 0.6),
+  }));
+}
+
+const LOGO_DOTS = buildLogoDots();
+
+function ParticleLogo({ className = "" }: { className?: string }) {
+  const reduce = useReducedMotion();
+  const [hovered, setHovered] = useState(false);
+  const [run, setRun] = useState(0); 
+
+  return (
+    <button
+      type="button"
+      aria-label="Chelsi Jain, back to top"
+      onClick={() => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        setRun((r) => r + 1);
+      }}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      className={`block ${className}`}
+    >
+      <svg
+        viewBox="0 0 100 64"
+        className="h-auto w-full overflow-visible drop-shadow-[0_0_12px_rgba(255,255,255,0.25)]"
+        aria-hidden
+      >
+        {LOGO_DOTS.map((d, i) => (
+          <motion.circle
+            key={`${run}-${i}`}
+            r={d.r}
+            initial={reduce ? false : { cx: d.sx, cy: d.sy, opacity: 0 }}
+            animate={{ cx: d.tx, cy: d.ty, opacity: 1 }}
+            transition={{ duration: d.dur, delay: d.delay, ease: [0.22, 1, 0.36, 1] }}
+            className="transition-[fill] duration-300"
+            style={{ fill: hovered ? LOGO_PALETTE[i % 5] : i % 6 === 0 ? "#ffffff" : "rgba(255,255,255,0.6)" }}
+          />
+        ))}
+        {/* Stray outlier dots in translucent white instead of pink */}
+        {LOGO_STRAYS.map(([x, y], i) => (
+          <circle
+            key={i}
+            cx={x}
+            cy={y}
+            r={1.3}
+            fill="#ffffff"
+            opacity={0.35}
+            className="animate-pulse"
+            style={{ animationDelay: `${i * 0.6}s` }}
+          />
+        ))}
+      </svg>
+    </button>
+  );
+}
+
 // ---- Page -------------------------------------------------------------------
 export default function Page() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -578,6 +690,12 @@ export default function Page() {
       <DataVizBackground scrollYProgress={scrollYProgress} layout={layout} />
 
       <main className="relative z-10 text-slate-200">
+        
+        {/* The persistent Top-Left Logo */}
+        <div className="fixed left-4 top-4 z-30 w-12 cursor-pointer md:left-6 md:top-6 md:w-16">
+          <ParticleLogo />
+        </div>
+
         {/* Tall container creates the vertical scroll distance */}
         <div
           ref={containerRef}
@@ -587,14 +705,14 @@ export default function Page() {
           <div className="sticky top-0 h-screen overflow-hidden">
             <motion.div ref={trackRef} style={{ x }} className="flex h-full w-max">
               {/* ---- Screen 1: Hero ---- */}
-{/* ---- Screen 1: Hero ---- */}
               <section className="relative flex h-screen w-screen shrink-0 items-center justify-center px-8">
                 {/* Corner HUD: all white, two brightness levels */}
                 <motion.div
                   style={{ opacity: heroOpacity }}
                   className="pointer-events-none absolute inset-6 hidden font-mono text-[10px] uppercase tracking-[0.3em] text-white/50 md:block"
                 >
-                  <div className="absolute left-0 top-0 flex flex-col gap-1">
+                  {/* Shifted left-0 to left-24 to make room for the ParticleLogo */}
+                  <div className="absolute left-24 top-0 flex flex-col gap-1">
                     <span>SYS.INIT // v2.0.26</span>
                     <span className="text-white/30">AUTH: C.J.</span>
                   </div>
@@ -620,6 +738,7 @@ export default function Page() {
                   <TypewriterSubtitle />
                 </motion.div>
               </section>
+              
               {/* ---- Screen 2: The Lens ---- */}
               <section
                 ref={lensRef}
@@ -632,7 +751,7 @@ export default function Page() {
                   transition={{ duration: 0.8 }}
                   className="max-w-lg text-center text-lg leading-relaxed text-slate-300 md:text-xl md:leading-relaxed"
                 >
-                  I like understanding things from the ground up. I've built a tokenizer and an autograd engine from scratch, and I use that depth to ship agentic systems that are reliable, not just impressive.
+                I don't treat AI as a black box. I learn how things work underneath, so the systems I build hold up beyond the demo.
                 </motion.p>
               </section>
 
